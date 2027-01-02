@@ -54,6 +54,9 @@
   #zoombar button{width:42px;height:42px;border-radius:13px;background:rgba(10,18,32,.82);border:1px solid var(--line);
     color:#cfe0ff;font-size:20px;font-weight:700;display:grid;place-items:center;backdrop-filter:blur(8px)}
   #zoombar button:active{background:rgba(79,209,255,.22)}
+  #zoombar button.slowbtn{font-size:13px;letter-spacing:.3px}
+  #zoombar button.slowbtn.on{background:linear-gradient(180deg,rgba(84,240,187,.35),rgba(32,207,148,.28));
+    border-color:rgba(84,240,187,.75);box-shadow:0 0 16px rgba(84,240,187,.35)}
 
   #winbanner{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;
     text-align:center;z-index:8;transition:.25s;width:min(88%,340px)}
@@ -189,6 +192,7 @@
       <button id="zoomIn" aria-label="הגדל">+</button>
       <button id="zoomOut" aria-label="הקטן">−</button>
       <button id="zoomFit" aria-label="התאם למסך">⤢</button>
+      <button id="slowBtn" aria-label="הילוך איטי" class="slowbtn">0.3×</button>
     </div>
     <div id="winbanner"><div class="inner">
       <h2 id="winTitle">🎉 המכונה עבדה!</h2>
@@ -360,7 +364,7 @@
     world: null, dyn: [], undo: [], redo: [], muted: false,
     machines: [], currentName: 'המכונה שלי', seq: 1,
     trail: {}, squash: {}, drag: null, preview: null,
-    particles: [], shake: 0, timeScale: 1, slowT: 0,
+    particles: [], shake: 0, timeScale: 1, slowT: 0, slowHold: false, chainMark: 0,
     chain: 0, runT: 0, best: 0, bestT: 0, runDone: false,
     cam: {x: 0, y: 0, z: 1}, pinch: null,
     fired: {}, cooldown: {}, flash: 0, hue: 0, seen: false, won: false, prevVel: {}, byBody: {}, prevPos: {}
@@ -2162,6 +2166,13 @@
     c.querySelector('b').textContent = state.chain;
     c.classList.toggle('hot', state.chain > 0);
     if (state.chain > 0) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    if (state.chain > state.chainMark) {
+      state.chainMark = state.chain;
+      var marks = [10, 25, 50, 100, 200];
+      for (var mi = 0; mi < marks.length; mi++) {
+        if (state.chain === marks[mi]) { toast('שרשרת של ' + marks[mi] + '! 🔥'); state.flash = Math.max(state.flash, 0.5); }
+      }
+    }
     document.getElementById('chipTime').querySelector('b').textContent = state.runT.toFixed(1);
     document.getElementById('chipBest').querySelector('b').textContent = state.best || 0;
   }
@@ -2184,7 +2195,7 @@
     state.playing = true; state.won = false;
     state.chain = 0; state.runT = 0; state.trail = {}; state.particles = [];
     state.squash = {}; state.activated = {};
-    state.slowT = 0; state.shake = 0;
+    state.slowT = 0; state.shake = 0; state.chainMark = 0;
     buildWorld();
     setPlayBtn(true);
     updateHud();
@@ -2235,7 +2246,7 @@
     var dt = Math.min(0.05, (t - lastT) / 1000) || 0.016;
     lastT = t;
 
-    var ts = state.slowT > 0 ? 0.34 : 1;
+    var ts = state.slowHold ? 0.3 : (state.slowT > 0 ? 0.34 : 1);
     if (state.slowT > 0) state.slowT -= dt;
 
     if (state.playing && state.world) {
@@ -2733,6 +2744,13 @@
     document.getElementById('zoomIn').onclick = function () { camZoomAt(state.viewW / 2, state.viewH / 2, 1.25); };
     document.getElementById('zoomOut').onclick = function () { camZoomAt(state.viewW / 2, state.viewH / 2, 0.8); };
     document.getElementById('zoomFit').onclick = function () { resize(); };
+    var slowEl = document.getElementById('slowBtn');
+    if (slowEl) slowEl.onclick = function () {
+      state.slowHold = !state.slowHold;
+      slowEl.classList.toggle('on', state.slowHold);
+      slowEl.textContent = state.slowHold ? '×1' : '0.3×';
+      toast(state.slowHold ? 'הילוך איטי — אפשר לראות כל נפילה' : 'חזרה למהירות רגילה');
+    };
     document.getElementById('introStart').onclick = function () {
       document.getElementById('intro').classList.remove('show');
       state.seen = true; store();
